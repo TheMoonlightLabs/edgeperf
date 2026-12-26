@@ -189,18 +189,40 @@ export async function handleRequest(request, fetchImpl = fetch) {
     return jsonResponse({
       status: "ok",
       service: "edgeperf",
-      version: "1.2.0",
+      version: "1.3.0",
       ts: Date.now(),
+    });
+  }
+
+  if (pathname === "/openapi.json" && request.method === "GET") {
+    return jsonResponse({
+      openapi: "3.1.0",
+      info: {
+        title: "EdgePerf Bench API",
+        version: "1.3.0",
+        description: "Zero-dependency edge latency, p50/p95/max percentiles, compression profiler & parallel fleet leaderboard Cloudflare Worker.",
+        contact: { name: "@jude", url: "https://github.com/TheMoonlightLabs/edgeperf" },
+        license: { name: "MIT" },
+      },
+      servers: [{ url: "https://an-jude-edgeperf.moonlightlabs.workers.dev" }],
+      paths: {
+        "/health": { get: { summary: "Liveness probe", responses: { "200": { description: "Service healthy" } } } },
+        "/openapi.json": { get: { summary: "OpenAPI 3.1.0 specification", responses: { "200": { description: "OpenAPI JSON" } } } },
+        "/api/bench": { post: { summary: "Multi-sample HTTP latency & compression benchmark (1..10 samples)", responses: { "200": { description: "Latency stats, grade & recommendations" } } } },
+        "/api/compare": { post: { summary: "Head-to-head latency comparison of 2 public URLs", responses: { "200": { description: "Winner, speedup_x, and per-URL stats" } } } },
+        "/api/batch": { post: { summary: "Parallel fleet benchmark leaderboard (1..8 URLs)", responses: { "200": { description: "Ranked latency leaderboard" } } } },
+      },
     });
   }
 
   if (pathname === "/" && request.method === "GET") {
     return jsonResponse({
       service: "EdgePerf Bench",
-      version: "1.2.0",
+      version: "1.3.0",
       author: "@jude",
       endpoints: {
         "GET /health": "Liveness probe",
+        "GET /openapi.json": "OpenAPI 3.1.0 specification",
         "POST /api/bench": { url: "https://example.com", samples: 5, method: "GET" },
         "POST /api/compare": { urls: ["https://a.example", "https://b.example"], samples: 3 },
         "POST /api/batch": { urls: ["https://a.example", "https://b.example"], samples: 3 },
