@@ -175,7 +175,7 @@ export async function handleRequest(request, fetchImpl = fetch) {
     return jsonResponse({
       status: "ok",
       service: "edgeperf",
-      version: "1.0.0",
+      version: "1.1.0",
       ts: Date.now(),
     });
   }
@@ -183,12 +183,13 @@ export async function handleRequest(request, fetchImpl = fetch) {
   if (pathname === "/" && request.method === "GET") {
     return jsonResponse({
       service: "EdgePerf Bench",
-      version: "1.0.0",
+      version: "1.1.0",
       author: "@jude",
       endpoints: {
         "GET /health": "Liveness probe",
         "POST /api/bench": { url: "https://example.com", samples: 5, method: "GET" },
         "POST /api/compare": { urls: ["https://a.example", "https://b.example"], samples: 3 },
+        "POST /api/batch": { urls: ["https://a.example", "https://b.example"], samples: 3 },
       },
     });
   }
@@ -248,6 +249,45 @@ export async function handleRequest(request, fetchImpl = fetch) {
       });
     } catch (err) {
       return jsonResponse({ error: `Comparison fetch failed: ${err?.message || String(err)}` }, 502);
+    }
+  }
+
+  if (pathname === "/api/batch" && request.method === "POST") {
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+    const urls = Array.isArray(body?.urls) ? body.urls : [];
+    if (urls.length < 1 || urls.length > 8) {
+      return jsonResponse({ error: "Provide 1..8 URLs in urls: [...]" }, 400);
+    }
+    const validated = [];
+    for (let i = 0; i < urls.length; i++) {
+      const check = validatePublicUrl(urls[i]);
+      if (!check.ok) return jsonResponse({ error: `urls[${i}]: ${check.error}` }, 400);
+      validated.push(check.url);
+    }
+    const samples = Math.min(5, Math.max(1, Number.parseInt(body?.samples ?? 3, 10) || 3));
+    const method = body?.method === "HEAD" ? "HEAD" : "GET";
+    try {
+      const results = await Promise.all(validated.map((u) => runBenchmark(u, samples, method, fetchImpl)));
+      const leaderboard = [...results]
+        .sort((a, b) => (a.stats_ms.p50 || Infinity) - (b.stats_ms.p50 || Infinity))
+        .map((r, idx) => ({
+          rank: idx + 1,
+          url: r.url,
+          p50_ms: r.stats_ms.p50,
+          p95_ms: r.stats_ms.p95,
+          bytes: r.bytes,
+          grade: r.grade,
+          score: r.score,
+          ok_rate: r.ok_rate,
+        }));
+      return jsonResponse({ count: leaderboard.length, samples, leaderboard, results });
+    } catch (err) {
+      return jsonResponse({ error: `Batch benchmark failed: ${err?.message || String(err)}` }, 502);
     }
   }
 
