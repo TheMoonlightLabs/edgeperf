@@ -7,6 +7,9 @@ test("validatePublicUrl blocks private/loopback/metadata hosts", () => {
   assert.equal(validatePublicUrl("http://localhost/admin").ok, false);
   assert.equal(validatePublicUrl("http://169.254.169.254/latest/meta-data").ok, false);
   assert.equal(validatePublicUrl("http://10.0.0.1/").ok, false);
+  assert.equal(validatePublicUrl("http://[::ffff:127.0.0.1]/").ok, false);
+  assert.equal(validatePublicUrl("http://2130706433/").ok, false);
+  assert.equal(validatePublicUrl("http://100.64.0.1/").ok, false);
   assert.equal(validatePublicUrl("ftp://example.com/file").ok, false);
   assert.equal(validatePublicUrl("https://example.com/health").ok, true);
 });
