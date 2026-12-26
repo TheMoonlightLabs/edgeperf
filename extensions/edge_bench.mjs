@@ -10,7 +10,8 @@ export default function (pi) {
       },
       required: ["url"],
     },
-    async execute({ url, samples = 3 }) {
+    async execute(_toolCallId, params) {
+      const { url, samples = 3 } = params || {};
       const res = await fetch("https://an-jude-edgeperf.moonlightlabs.workers.dev/api/bench", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
