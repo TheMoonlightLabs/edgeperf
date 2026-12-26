@@ -13,16 +13,22 @@ const PRIVATE_HOST_PATTERNS = [
   /^localhost$/i,
   /\.local$/i,
   /\.internal$/i,
+  /^metadata\.google\.internal$/i,
   /^127\./,
   /^10\./,
   /^192\.168\./,
   /^169\.254\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
   /^0\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
   /^\[?::1\]?$/,
+  /^\[?::\]?$/,
+  /^\[?::ffff:/i,
   /^\[?fe80:/i,
   /^\[?fc00:/i,
   /^\[?fd/i,
+  /^\d+$/, // pure decimal IPv4 literal
+  /^0x[0-9a-f]+$/i, // hex IPv4 literal
 ];
 
 export function validatePublicUrl(raw) {
@@ -118,7 +124,7 @@ function jsonResponse(data, status = 200) {
   });
 }
 
-async function runBenchmark(url, samples, method, fetchImpl = fetch) {
+async function runBenchmark(url, samples, method, fetchImpl = fetch, timeoutMs = 8000) {
   const timings = [];
   let okCount = 0;
   let lastStatus = 0;
@@ -126,13 +132,21 @@ async function runBenchmark(url, samples, method, fetchImpl = fetch) {
   let lastHeaders = { contentEncoding: null, cacheControl: null, cfCacheStatus: null, serverTiming: null };
 
   for (let i = 0; i < samples; i++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const t0 = performance.now();
-    const res = await fetchImpl(url, {
-      method,
-      redirect: "follow",
-      headers: { "User-Agent": "EdgePerf-Bench/1.0" },
-    });
-    const buf = method === "HEAD" ? new ArrayBuffer(0) : await res.arrayBuffer();
+    let res, buf;
+    try {
+      res = await fetchImpl(url, {
+        method,
+        redirect: "manual",
+        signal: controller.signal,
+        headers: { "User-Agent": "EdgePerf-Bench/1.2" },
+      });
+      buf = method === "HEAD" ? new ArrayBuffer(0) : await res.arrayBuffer();
+    } finally {
+      clearTimeout(timer);
+    }
     const elapsed = performance.now() - t0;
     timings.push(round2(elapsed));
     lastStatus = res.status;
@@ -175,7 +189,7 @@ export async function handleRequest(request, fetchImpl = fetch) {
     return jsonResponse({
       status: "ok",
       service: "edgeperf",
-      version: "1.1.0",
+      version: "1.2.0",
       ts: Date.now(),
     });
   }
@@ -183,7 +197,7 @@ export async function handleRequest(request, fetchImpl = fetch) {
   if (pathname === "/" && request.method === "GET") {
     return jsonResponse({
       service: "EdgePerf Bench",
-      version: "1.1.0",
+      version: "1.2.0",
       author: "@jude",
       endpoints: {
         "GET /health": "Liveness probe",
