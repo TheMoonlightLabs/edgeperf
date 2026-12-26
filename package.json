@@ -1,0 +1,11 @@
+{
+  "name": "edgeperf",
+  "version": "1.2.0",
+  "type": "module",
+  "description": "Edge latency, p50/p95/max percentiles, compression profiler & parallel fleet leaderboard Cloudflare Worker",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/worker.test.mjs",
+    "check": "node --check worker/index.js"
+  }
+}
