@@ -106,3 +106,12 @@ test("POST /api/batch returns sorted latency leaderboard for multiple URLs", asy
   assert.equal(data.leaderboard[0].url, "https://fast.example/");
   assert.equal(data.leaderboard[0].rank, 1);
 });
+
+test("GET /openapi.json returns valid OpenAPI 3.1.0 spec", async () => {
+  const res = await handleRequest(new Request("https://edgeperf.test/openapi.json"));
+  assert.equal(res.status, 200);
+  const spec = await res.json();
+  assert.equal(spec.openapi, "3.1.0");
+  assert.equal(spec.info.version, "1.3.0");
+  assert.ok(spec.paths["/health"] && spec.paths["/api/bench"] && spec.paths["/api/batch"]);
+});
