@@ -85,3 +85,21 @@ test("POST /api/compare compares two mocked endpoints", async () => {
   assert.equal(data.winner, "https://fast.example/");
   assert.ok(data.speedup_x >= 1);
 });
+
+test("POST /api/batch returns sorted latency leaderboard for multiple URLs", async () => {
+  const mockFetch = async (url) => {
+    if (url.includes("slow")) await new Promise((r) => setTimeout(r, 12));
+    return new Response("ok", { status: 200 });
+  };
+  const req = new Request("https://edgeperf.test/api/batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ urls: ["https://slow.example/", "https://fast.example/"], samples: 2 }),
+  });
+  const res = await handleRequest(req, mockFetch);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.count, 2);
+  assert.equal(data.leaderboard[0].url, "https://fast.example/");
+  assert.equal(data.leaderboard[0].rank, 1);
+});
